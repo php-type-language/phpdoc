@@ -101,7 +101,8 @@ final class TagFactoryTest extends TestCase
             ],
         );
 
-        $this->expectExceptionObject(new \Error('Broken combinator'));
+        $this->expectException(\Error::class);
+        $this->expectExceptionMessage('Broken combinator');
 
         $factory->create('final', 'some description');
     }
