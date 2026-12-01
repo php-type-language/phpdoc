@@ -9,7 +9,6 @@ use PHPUnit\Framework\Attributes\Test;
 use TypeLang\PhpDoc\DocBlock\Tag\CodingStandardsTag\CodingStandardsTag;
 use TypeLang\PhpDoc\DocBlock\Tag\IdentifierTag;
 use TypeLang\PhpDoc\DocBlock\Tag\LanguageTag\LanguageTag;
-use TypeLang\PhpDoc\DocBlock\Tag\NoinspectionTag\NoinspectionTag;
 use TypeLang\PhpDoc\DocBlock\Tag\PhpcsSuppressTag\PhpcsSuppressTag;
 use TypeLang\PhpDoc\DocBlock\Tag\PsalmTaintEscapeTag\PsalmTaintEscapeTag;
 use TypeLang\PhpDoc\DocBlock\Tag\PsalmTaintSourceTag\PsalmTaintSourceTag;
@@ -32,12 +31,31 @@ final class IdentifierTagTest extends TagTestCase
     #[Test]
     public function parsesIdentifierWithDescription(): void
     {
-        $tag = self::parseTag('@noinspection PhpUnusedParameterInspection kept for the interface');
+        $tag = self::parseTag('@psalm-taint-escape html escaped by the template');
 
-        self::assertInstanceOf(NoinspectionTag::class, $tag);
-        self::assertSame('PhpUnusedParameterInspection', $tag->identifier);
-        self::assertSame('kept for the interface', (string) $tag->description);
-        self::assertSame('@noinspection PhpUnusedParameterInspection kept for the interface', (string) $tag);
+        self::assertInstanceOf(PsalmTaintEscapeTag::class, $tag);
+        self::assertSame('html', $tag->identifier);
+        self::assertSame('escaped by the template', (string) $tag->description);
+        self::assertSame('@psalm-taint-escape html escaped by the template', (string) $tag);
+    }
+
+    #[Test]
+    public function readsDottedSniffCode(): void
+    {
+        $tag = self::parseTag('@phpcsSuppress Standard.Category.Sniff.Code why');
+
+        self::assertInstanceOf(PhpcsSuppressTag::class, $tag);
+        self::assertSame('Standard.Category.Sniff.Code', $tag->identifier);
+        self::assertSame('why', (string) $tag->description);
+    }
+
+    #[Test]
+    public function readsHyphenatedCodingStandard(): void
+    {
+        $tag = self::parseTag('@codingStandards PSR-12');
+
+        self::assertInstanceOf(CodingStandardsTag::class, $tag);
+        self::assertSame('PSR-12', $tag->identifier);
     }
 
     /**
@@ -61,7 +79,6 @@ final class IdentifierTagTest extends TagTestCase
     public static function identifierTagProvider(): iterable
     {
         yield '@language' => ['language', LanguageTag::class];
-        yield '@noinspection' => ['noinspection', NoinspectionTag::class];
         yield '@phpcsSuppress' => ['phpcsSuppress', PhpcsSuppressTag::class];
         yield '@codingStandards' => ['codingStandards', CodingStandardsTag::class];
         yield '@psalm-taint-escape' => ['psalm-taint-escape', PsalmTaintEscapeTag::class];

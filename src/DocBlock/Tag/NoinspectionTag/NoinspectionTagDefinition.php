@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace TypeLang\PhpDoc\DocBlock\Tag\NoinspectionTag;
 
 use TypeLang\PhpDoc\DocBlock\Combinator\DescriptionCombinator;
-use TypeLang\PhpDoc\DocBlock\Combinator\NameCombinator;
+use TypeLang\PhpDoc\DocBlock\Combinator\IssueNameCombinator;
 use TypeLang\PhpDoc\DocBlock\Description\DescriptionInterface;
 use TypeLang\PhpDoc\DocBlock\TagDefinition\Spec;
 use TypeLang\PhpDoc\DocBlock\TagDefinition\TagDefinition;
@@ -13,11 +13,11 @@ use TypeLang\PhpDoc\DocBlock\TagDefinition\TagPayload;
 use TypeLang\PhpDoc\DocBlock\TagDefinition\TagPlacement;
 
 /**
- * The `@​noinspection` tag suppresses the named IDE inspection for the
+ * The `@​noinspection` tag suppresses the listed IDE inspections for the
  * element that follows it.
  *
  * ```
- * "@​noinspection" <Name> [ <Description> ]
+ * "@​noinspection" <IssueName> [ "," <IssueName> ... ] [ <Description> ]
  * ```
  *
  * @generated from resources/model/phpstorm.xml, edit the model instead
@@ -37,14 +37,20 @@ final class NoinspectionTagDefinition extends TagDefinition
         parent::__construct(
             name: self::getCanonicalName(),
             spec: Spec::sequence(
-                Spec::rule(NameCombinator::NAME, 'identifier'),
+                Spec::rule(IssueNameCombinator::NAME, 'issue'),
+                Spec::repeat(
+                    Spec::sequence(
+                        Spec::literal(','),
+                        Spec::rule(IssueNameCombinator::NAME, 'issue'),
+                    ),
+                ),
                 Spec::maybe(
                     Spec::rule(DescriptionCombinator::NAME, 'description'),
                 ),
             ),
             placement: TagPlacement::Block,
             description: <<<'TEXT'
-                The `@noinspection` tag suppresses the named IDE inspection for the
+                The `@noinspection` tag suppresses the listed IDE inspections for the
                 element that follows it.
                 TEXT,
         );
@@ -52,15 +58,15 @@ final class NoinspectionTagDefinition extends TagDefinition
 
     public function create(string $name, TagPayload $result): NoinspectionTag
     {
-        /** @var non-empty-string */
-        $identifier = $result->get('identifier');
+        /** @var non-empty-list<non-empty-string> */
+        $issues = $result->getAll('issue');
 
         /** @var DescriptionInterface|null */
         $description = $result->find('description');
 
         return new NoinspectionTag(
             name: $name,
-            identifier: $identifier,
+            issues: $issues,
             description: $description,
         );
     }

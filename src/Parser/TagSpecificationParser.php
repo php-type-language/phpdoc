@@ -53,8 +53,19 @@ final class TagSpecificationParser
 
             $cursor->skipWhitespace();
 
+            // Unread text: the reason of a rule rejected right at it, or
+            // a description the tag does not take.
             if (!$cursor->isEof()) {
-                throw new NoMatchException();
+                if ($cursor->getFailureReason() !== ''
+                    && $cursor->getFailureOffset() >= $cursor->getOffset()
+                ) {
+                    throw new NoMatchException();
+                }
+
+                $cursor->fail(\sprintf(
+                    'Unexpected %s, the tag takes no description',
+                    $cursor->quoteNextWord(),
+                ));
             }
         } catch (InvalidCombinatorException $e) {
             throw InvalidCombinatorForDefinitionException::becauseInvalidRuleForDefinition(
@@ -67,7 +78,8 @@ final class TagSpecificationParser
                 tag: $name,
                 grammar: (string) $rule,
                 source: $suffix,
-                offset: $cursor->getFurthestOffset(),
+                offset: $cursor->getFailureOffset(),
+                reason: $cursor->getFailureReason(),
             );
         }
 

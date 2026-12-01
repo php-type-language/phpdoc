@@ -89,14 +89,20 @@
         ]]></example>
     </tag>
 
-    <tag name="noinspection" class="TypeLang\PhpDoc\DocBlock\Tag\NoinspectionTag\NoinspectionTag" extends="TypeLang\PhpDoc\DocBlock\Tag\IdentifierTag" placement="block">
+    <tag name="noinspection" class="TypeLang\PhpDoc\DocBlock\Tag\NoinspectionTag\NoinspectionTag" extends="TypeLang\PhpDoc\DocBlock\Tag\IssueListTag" placement="block">
         <summary>
-            The `@noinspection` tag suppresses the named IDE inspection for the
+            The `@noinspection` tag suppresses the listed IDE inspections for the
             element that follows it.
         </summary>
         <grammar>
             <sequence>
-                <rule name="Name" as="identifier"/>
+                <rule name="IssueName" as="issue" parameter="issues"/>
+                <repeat>
+                    <sequence>
+                        <literal value=","/>
+                        <rule name="IssueName" as="issue" parameter="issues"/>
+                    </sequence>
+                </repeat>
                 <maybe>
                     <rule name="Description" as="description"/>
                 </maybe>
@@ -105,6 +111,10 @@
         <example title="Silencing one IDE inspection for a statement."><![CDATA[
             /** @noinspection PhpUnusedLocalVariableInspection */
             $unused = compute();
+        ]]></example>
+        <example title="Silencing several IDE inspections at once."><![CDATA[
+            /** @noinspection PhpUnhandledExceptionInspection, PhpDocMissingThrowsInspection */
+            $client->send($request);
         ]]></example>
     </tag>
 </model>

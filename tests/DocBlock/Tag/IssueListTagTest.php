@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use TypeLang\PhpDoc\DocBlock\Tag\InvalidTag;
 use TypeLang\PhpDoc\DocBlock\Tag\IssueListTag;
+use TypeLang\PhpDoc\DocBlock\Tag\NoinspectionTag\NoinspectionTag;
 use TypeLang\PhpDoc\DocBlock\Tag\PhanFileSuppressTag\PhanFileSuppressTag;
 use TypeLang\PhpDoc\DocBlock\Tag\PhanSuppressCurrentLineTag\PhanSuppressCurrentLineTag;
 use TypeLang\PhpDoc\DocBlock\Tag\PhanSuppressNextLineTag\PhanSuppressNextLineTag;
@@ -77,5 +78,16 @@ final class IssueListTagTest extends TagTestCase
         yield '@phan-suppress-next-line' => ['phan-suppress-next-line', PhanSuppressNextLineTag::class];
         yield '@phan-suppress-next-next-line' => ['phan-suppress-next-next-line', PhanSuppressNextNextLineTag::class];
         yield '@phan-suppress-previous-line' => ['phan-suppress-previous-line', PhanSuppressPreviousLineTag::class];
+        yield '@noinspection' => ['noinspection', NoinspectionTag::class];
+    }
+
+    #[Test]
+    public function parsesInspectionListAndDescription(): void
+    {
+        $tag = self::parseTag('@noinspection PhpUnusedParameterInspection, PhpUnused kept for the interface');
+
+        self::assertInstanceOf(NoinspectionTag::class, $tag);
+        self::assertSame(['PhpUnusedParameterInspection', 'PhpUnused'], $tag->issues);
+        self::assertSame('kept for the interface', (string) $tag->description);
     }
 }

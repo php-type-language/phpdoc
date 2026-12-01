@@ -18,7 +18,7 @@ Version: TypeLang\PhpDoc\DocBlock\Combinator\VersionCombinator
   name: codingStandards
   creates: TypeLang\PhpDoc\DocBlock\Tag\CodingStandardsTag\CodingStandardsTag
   placement: Block
-  grammar: seq(<Name> as identifier, maybe(<Description> as description))
+  grammar: seq(<IssueName> as identifier, maybe(<Description> as description))
 @codingstandardsignoreend
   definition: TypeLang\PhpDoc\DocBlock\Tag\CodingStandardsIgnoreEndTag\CodingStandardsIgnoreEndTagDefinition
   name: codingStandardsIgnoreEnd
@@ -48,4 +48,4 @@ Version: TypeLang\PhpDoc\DocBlock\Combinator\VersionCombinator
   name: phpcsSuppress
   creates: TypeLang\PhpDoc\DocBlock\Tag\PhpcsSuppressTag\PhpcsSuppressTag
   placement: Block
-  grammar: seq(<Name> as identifier, maybe(<Description> as description))
+  grammar: seq(<IssueName> as identifier, maybe(<Description> as description))

@@ -31,17 +31,33 @@ final class Cursor
     private const SEQUENCES_WHITESPACE = ["\u{A0}", "\u{FEFF}"];
 
     /**
+     * The punctuation of a sentence that may follow a word directly:
+     * `$a: the value`, `2.0, use bar()`.
+     */
+    private const CHARS_PUNCTUATION = ',;:.';
+
+    /**
+     * The number of characters of a word quoted by {@see quoteNextWord()}.
+     */
+    private const QUOTED_WORD_LENGTH = 40;
+
+    /**
      * @var int<0, max>
      */
     private readonly int $length;
 
     /**
-     * The furthest position ever reached, reported by
-     * {@see getFurthestOffset()} when a match fails.
+     * The furthest position a match was rejected at, reported by
+     * {@see getFailureOffset()} when the whole match fails.
      *
      * @var int<0, max>
      */
-    private int $furthest = 0;
+    private int $failurePosition = 0;
+
+    /**
+     * The message of the rejection at {@see $failurePosition}.
+     */
+    private string $failureReason = '';
 
     /**
      * The current position within the buffer.
@@ -85,18 +101,13 @@ final class Cursor
     }
 
     /**
-     * Rewinds the cursor to roll a speculative match back. Whatever it is set
-     * to, the furthest position reached is remembered for failure reporting.
+     * Rewinds the cursor to roll a speculative match back.
      *
      * @param int<0, max> $position
      */
     public function moveTo(int $position): void
     {
         $this->current = $position;
-
-        if ($position > $this->furthest) {
-            $this->furthest = $position;
-        }
     }
 
     /**
@@ -110,13 +121,50 @@ final class Cursor
     }
 
     /**
-     * The byte offset to report when a match fails.
+     * The byte offset of the furthest {@see fail()}, the one to report when
+     * the whole match fails.
      *
      * @return int<0, max>
      */
-    public function getFurthestOffset(): int
+    public function getFailureOffset(): int
     {
-        return $this->base + $this->furthest;
+        return $this->base + $this->failurePosition;
+    }
+
+    /**
+     * The message of the furthest {@see fail()}, an empty string when there
+     * is none.
+     */
+    public function getFailureReason(): string
+    {
+        return $this->failureReason;
+    }
+
+    /**
+     * Whether the byte before the current position ends a whitespace
+     * character, {@see false} at the start of the buffer.
+     */
+    public function isAfterWhitespace(): bool
+    {
+        if ($this->current === 0) {
+            return false;
+        }
+
+        if (\strpos(self::CHARS_WHITESPACE, $this->buffer[$this->current - 1]) !== false) {
+            return true;
+        }
+
+        foreach (self::SEQUENCES_WHITESPACE as $sequence) {
+            $length = \strlen($sequence);
+
+            if ($this->current >= $length
+                && \substr_compare($this->buffer, $sequence, $this->current - $length, $length) === 0
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function isEof(): bool
@@ -164,12 +212,51 @@ final class Cursor
     }
 
     /**
-     * Consumes and returns the next whitespace-delimited word, or an empty
-     * string when none is left.
+     * Consumes and returns the next whitespace-delimited word without the
+     * trailing punctuation (`,`, `;`, `:`, `.`), or an empty string when
+     * none is left. The punctuation stays unread.
      */
     public function readWord(): string
     {
-        return $this->readRun(self::CHARS_WHITESPACE, isStopSet: true);
+        $start = $this->current;
+        $word = \rtrim($this->readRun(self::CHARS_WHITESPACE, isStopSet: true), self::CHARS_PUNCTUATION);
+        $this->current = $start + \strlen($word);
+
+        return $word;
+    }
+
+    /**
+     * Whether the current byte is punctuation that may follow a word
+     * directly (`,`, `;`, `:`, `.`).
+     */
+    public function isBeforePunctuation(): bool
+    {
+        return !$this->isEof() && \strpos(self::CHARS_PUNCTUATION, $this->buffer[$this->current]) !== false;
+    }
+
+    /**
+     * Returns the next whitespace-delimited word in double quotes for
+     * a failure message, without consuming it. A word longer than
+     * {@see self::QUOTED_WORD_LENGTH} characters is shortened with `...`.
+     *
+     * @return non-empty-string
+     */
+    public function quoteNextWord(): string
+    {
+        $start = $this->current;
+        $word = $this->readRun(self::CHARS_WHITESPACE, isStopSet: true);
+        $this->current = $start;
+
+        $pattern = \sprintf('/^.{%d}(?=.)/su', self::QUOTED_WORD_LENGTH);
+
+        if (\preg_match($pattern, $word, $match) === 1) {
+            $word = $match[0] . '...';
+        } elseif (\strlen($word) > self::QUOTED_WORD_LENGTH * 4) {
+            // A word that is not valid UTF-8 is shortened by bytes.
+            $word = \substr($word, 0, self::QUOTED_WORD_LENGTH) . '...';
+        }
+
+        return '"' . \addcslashes($word, '"') . '"';
     }
 
     /**
@@ -307,10 +394,18 @@ final class Cursor
      * Rejects the input at the current position: the grammar rolls the cursor
      * back and tries the next alternative.
      *
+     * The furthest rejection is remembered: it is the one reported when no
+     * alternative fits. Of rejections at the same position the last one wins.
+     *
      * @throws NoMatchException in case of the input does not fit
      */
     public function fail(string $message = ''): never
     {
+        if ($this->current >= $this->failurePosition) {
+            $this->failurePosition = $this->current;
+            $this->failureReason = $message;
+        }
+
         throw new NoMatchException($message);
     }
 

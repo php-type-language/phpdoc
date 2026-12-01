@@ -42,4 +42,4 @@ Version: TypeLang\PhpDoc\DocBlock\Combinator\VersionCombinator
   name: noinspection
   creates: TypeLang\PhpDoc\DocBlock\Tag\NoinspectionTag\NoinspectionTag
   placement: Block
-  grammar: seq(<Name> as identifier, maybe(<Description> as description))
+  grammar: seq(<IssueName> as issue, repeat(seq(",", <IssueName> as issue), 0), maybe(<Description> as description))

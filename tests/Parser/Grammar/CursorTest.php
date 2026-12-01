@@ -7,6 +7,7 @@ namespace TypeLang\PhpDoc\Tests\Parser\Grammar;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use TypeLang\PhpDoc\Parser\Grammar\Cursor;
+use TypeLang\PhpDoc\Parser\Grammar\Exception\NoMatchException;
 use TypeLang\PhpDoc\Tests\TestCase;
 
 final class CursorTest extends TestCase
@@ -86,6 +87,31 @@ final class CursorTest extends TestCase
         self::assertSame('first', $cursor->readWord());
         $cursor->skipWhitespace();
         self::assertSame('second', $cursor->readWord());
+    }
+
+    /**
+     * @return iterable<non-empty-string, array{string, string, string}>
+     */
+    public static function wordPunctuationDataProvider(): iterable
+    {
+        yield 'comma' => ['2.0, use', '2.0', ', use'];
+        yield 'colon' => ['1.0: added', '1.0', ': added'];
+        yield 'semicolon' => ['x; y', 'x', '; y'];
+        yield 'dot' => ['x.', 'x', '.'];
+        yield 'run of punctuation' => ['x.,;: y', 'x', '.,;: y'];
+        yield 'inner punctuation' => ['a.b,c', 'a.b,c', ''];
+        yield 'punctuation only' => [', y', '', ', y'];
+    }
+
+    #[Test]
+    #[DataProvider('wordPunctuationDataProvider')]
+    public function leavesTrailingPunctuationOfAWordUnread(string $input, string $word, string $rest): void
+    {
+        $cursor = new Cursor($input);
+
+        self::assertSame($word, $cursor->readWord());
+        self::assertSame($rest, $cursor->peek(\PHP_INT_MAX));
+        self::assertSame($rest !== '' && $rest[0] !== ' ', $cursor->isBeforePunctuation());
     }
 
     /**
@@ -192,14 +218,112 @@ final class CursorTest extends TestCase
         self::assertSame(0, $cursor->getPosition());
     }
 
+    /**
+     * @return iterable<non-empty-string, array{string, int<0, max>, bool}>
+     */
+    public static function afterWhitespaceDataProvider(): iterable
+    {
+        yield 'start of the buffer' => ['a', 0, false];
+        yield 'after a letter' => ['ab', 1, false];
+        yield 'after a space' => ['a b', 2, true];
+        yield 'after a tab' => ["a\tb", 2, true];
+        yield 'after a newline' => ["a\nb", 2, true];
+        yield 'after a carriage return' => ["a\rb", 2, true];
+        yield 'after a vertical tab' => ["a\vb", 2, true];
+        yield 'after a form feed' => ["a\fb", 2, true];
+        yield 'after a nul' => ["a\0b", 2, true];
+        yield 'after a nbsp' => ["a\u{A0}b", 3, true];
+        yield 'after a bom' => ["a\u{FEFF}b", 4, true];
+        yield 'after a multibyte letter' => ["\u{44F}b", 2, false];
+    }
+
+    /**
+     * @param int<0, max> $position
+     */
     #[Test]
-    public function remembersTheFurthestOffset(): void
+    #[DataProvider('afterWhitespaceDataProvider')]
+    public function detectsWhitespaceBeforeThePosition(string $buffer, int $position, bool $expected): void
+    {
+        $cursor = new Cursor($buffer);
+        $cursor->moveTo($position);
+
+        self::assertSame($expected, $cursor->isAfterWhitespace());
+    }
+
+    /**
+     * @return iterable<non-empty-string, array{string, non-empty-string}>
+     */
+    public static function quoteNextWordDataProvider(): iterable
+    {
+        yield 'word before whitespace' => ['<User tail', '"<User"'];
+        yield 'nothing left' => ['', '""'];
+        yield 'quote is escaped' => ['a"b', '"a\"b"'];
+        yield 'long word is shortened' => [\str_repeat('a', 41), '"' . \str_repeat('a', 40) . '..."'];
+        yield 'word of the limit is kept' => [\str_repeat('a', 40), '"' . \str_repeat('a', 40) . '"'];
+        yield 'multibyte word is shortened by characters' => [
+            \str_repeat("\u{44F}", 41),
+            '"' . \str_repeat("\u{44F}", 40) . '..."',
+        ];
+    }
+
+    /**
+     * @param non-empty-string $expected
+     */
+    #[Test]
+    #[DataProvider('quoteNextWordDataProvider')]
+    public function quotesTheNextWordWithoutConsumingIt(string $buffer, string $expected): void
+    {
+        $cursor = new Cursor($buffer);
+
+        self::assertSame($expected, $cursor->quoteNextWord());
+        self::assertSame(0, $cursor->getPosition());
+    }
+
+    #[Test]
+    public function remembersTheFurthestFailure(): void
     {
         $cursor = new Cursor('example', base: 10);
-        $cursor->read(5);
-        $cursor->moveTo(2);
 
-        self::assertSame(12, $cursor->getOffset());
-        self::assertSame(15, $cursor->getFurthestOffset());
+        self::failAt($cursor, 5, 'deep');
+        self::failAt($cursor, 2, 'shallow');
+
+        self::assertSame(15, $cursor->getFailureOffset());
+        self::assertSame('deep', $cursor->getFailureReason());
+    }
+
+    #[Test]
+    public function lastFailureAtTheSamePositionWins(): void
+    {
+        $cursor = new Cursor('example');
+
+        self::failAt($cursor, 3, 'first');
+        self::failAt($cursor, 3, 'second');
+
+        self::assertSame(3, $cursor->getFailureOffset());
+        self::assertSame('second', $cursor->getFailureReason());
+    }
+
+    #[Test]
+    public function readingAheadIsNotAFailure(): void
+    {
+        $cursor = new Cursor('example');
+        $cursor->readRemainder();
+        $cursor->moveTo(0);
+
+        self::assertSame(0, $cursor->getFailureOffset());
+        self::assertSame('', $cursor->getFailureReason());
+    }
+
+    /**
+     * @param int<0, max> $position
+     */
+    private static function failAt(Cursor $cursor, int $position, string $message): void
+    {
+        $cursor->moveTo($position);
+
+        try {
+            $cursor->fail($message);
+        } catch (NoMatchException) {
+        }
     }
 }

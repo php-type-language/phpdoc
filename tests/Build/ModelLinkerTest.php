@@ -195,6 +195,19 @@ final class ModelLinkerTest extends TestCase
             )]),
             'literal capture "variadic" goes to non-bool $description',
         ];
+
+        yield 'description before another part' => [
+            self::model(tags: [self::tag('flag', 'one', Spec::sequence(
+                Spec::maybe(Spec::rule('Description', 'description')),
+                Spec::rule('Variable'),
+            ))]),
+            'tag @flag: <Description> is not the last part of the grammar',
+        ];
+
+        yield 'repeated description' => [
+            self::model(tags: [self::tag('flag', 'one', Spec::repeat(Spec::rule('Description', 'description')))]),
+            'tag @flag: <Description> is not the last part of the grammar',
+        ];
     }
 
     public function testLiteralCaptureGoesToBoolParameter(): void

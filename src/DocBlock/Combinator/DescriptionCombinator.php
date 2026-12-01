@@ -16,6 +16,10 @@ use TypeLang\PhpDoc\Parser\Grammar\Cursor;
  * There is nothing to read when only whitespace is left, so wrap it in
  * {@see OptionalityRule} to make the description optional.
  *
+ * A description is separated from the preceding part of the tag by
+ * whitespace or opens with punctuation (`$a: the value`): in
+ * `@var list<User` the `<User` is a broken type, not a description.
+ *
  * @template-implements CombinatorInterface<DescriptionInterface>
  */
 final class DescriptionCombinator implements CombinatorInterface
@@ -28,6 +32,13 @@ final class DescriptionCombinator implements CombinatorInterface
 
     public function __invoke(Cursor $cursor): DescriptionInterface
     {
+        if ($cursor->getPosition() > 0
+            && !$cursor->isAfterWhitespace()
+            && !$cursor->isBeforePunctuation()
+        ) {
+            $cursor->fail('Expected a whitespace before ' . $cursor->quoteNextWord());
+        }
+
         $text = \rtrim($cursor->readRemainder());
 
         if ($text === '') {

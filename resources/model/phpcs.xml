@@ -15,7 +15,7 @@
         </summary>
         <grammar>
             <sequence>
-                <rule name="Name" as="identifier"/>
+                <rule name="IssueName" as="identifier"/>
                 <maybe>
                     <rule name="Description" as="description"/>
                 </maybe>
@@ -113,7 +113,7 @@
         </summary>
         <grammar>
             <sequence>
-                <rule name="Name" as="identifier"/>
+                <rule name="IssueName" as="identifier"/>
                 <maybe>
                     <rule name="Description" as="description"/>
                 </maybe>

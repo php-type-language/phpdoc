@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace TypeLang\PhpDoc\Parser\Grammar\Rule;
 
 use TypeLang\PhpDoc\Parser\Grammar\Context;
-use TypeLang\PhpDoc\Parser\Grammar\Exception\NoMatchException;
 
 /**
  * Matches an exact literal at the current position.
@@ -40,12 +39,12 @@ final class LiteralRule implements TerminalInterface
             if (\strlen($lookahead) > \strlen($this->value)
                 && self::isWordByte($lookahead[\strlen($this->value)])
             ) {
-                throw new NoMatchException(\sprintf('Expected "%s"', \addcslashes($this->value, '"')));
+                $cursor->fail(\sprintf('Expected "%s"', \addcslashes($this->value, '"')));
             }
         }
 
         if (!$cursor->readLiteral($this->value)) {
-            throw new NoMatchException(\sprintf('Expected "%s"', \addcslashes($this->value, '"')));
+            $cursor->fail(\sprintf('Expected "%s"', \addcslashes($this->value, '"')));
         }
 
         if ($this->alias !== null) {

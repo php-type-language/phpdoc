@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace TypeLang\PhpDoc\Build\Model;
 
+use TypeLang\PhpDoc\DocBlock\Combinator\DescriptionCombinator;
 use TypeLang\PhpDoc\DocBlock\TagDefinition\TagDefinitionInterface;
+use TypeLang\PhpDoc\Parser\Grammar\Rule\MatchRule;
+use TypeLang\PhpDoc\Parser\Grammar\Rule\RepetitionRule;
+use TypeLang\PhpDoc\Parser\Grammar\Rule\RuleInterface;
+use TypeLang\PhpDoc\Parser\Grammar\Rule\SequencingRule;
 
 /**
  * Checks the model for consistency and resolves what each package registers.
@@ -450,6 +455,7 @@ final class ModelLinker
         }
 
         $this->checkClasses($tag);
+        $this->checkDescriptionIsLast($tag, $tag->grammar, true);
 
         if ($tag->isDefinitionGenerated) {
             $this->checkParameters($tag, $captures);
@@ -463,6 +469,30 @@ final class ModelLinker
                 $tag->deprecated,
                 $tag->since,
             );
+        }
+    }
+
+    /**
+     * A description reads everything that is left: it ends the grammar, and
+     * text the grammar leaves unread is reported as a description the tag
+     * does not take.
+     */
+    private function checkDescriptionIsLast(Tag $tag, RuleInterface $rule, bool $isLast): void
+    {
+        if ($rule instanceof MatchRule && $rule->rule === DescriptionCombinator::NAME && !$isLast) {
+            $this->addError($tag->file, 'tag @%s: <%s> is not the last part of the grammar', $tag->name, $rule->rule);
+        }
+
+        $children = Captures::getChildren($rule);
+
+        foreach ($children as $index => $child) {
+            $isChildLast = match (true) {
+                $rule instanceof SequencingRule => $isLast && $index === \array_key_last($children),
+                $rule instanceof RepetitionRule => false,
+                default => $isLast,
+            };
+
+            $this->checkDescriptionIsLast($tag, $child, $isChildLast);
         }
     }
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace TypeLang\PhpDoc\DocBlock\Tag\PhpcsSuppressTag;
 
 use TypeLang\PhpDoc\DocBlock\Combinator\DescriptionCombinator;
-use TypeLang\PhpDoc\DocBlock\Combinator\NameCombinator;
+use TypeLang\PhpDoc\DocBlock\Combinator\IssueNameCombinator;
 use TypeLang\PhpDoc\DocBlock\Description\DescriptionInterface;
 use TypeLang\PhpDoc\DocBlock\TagDefinition\Spec;
 use TypeLang\PhpDoc\DocBlock\TagDefinition\TagDefinition;
@@ -17,7 +17,7 @@ use TypeLang\PhpDoc\DocBlock\TagDefinition\TagPlacement;
  * the element it decorates.
  *
  * ```
- * "@​phpcsSuppress" <Name> [ <Description> ]
+ * "@​phpcsSuppress" <IssueName> [ <Description> ]
  * ```
  *
  * @generated from resources/model/phpcs.xml, edit the model instead
@@ -37,7 +37,7 @@ final class PhpcsSuppressTagDefinition extends TagDefinition
         parent::__construct(
             name: self::getCanonicalName(),
             spec: Spec::sequence(
-                Spec::rule(NameCombinator::NAME, 'identifier'),
+                Spec::rule(IssueNameCombinator::NAME, 'identifier'),
                 Spec::maybe(
                     Spec::rule(DescriptionCombinator::NAME, 'description'),
                 ),
